@@ -25,7 +25,7 @@ class ExtendedSimulate(ReviewSimulate):
         n_prior_included=1,
         n_prior_excluded=1,
         prior_indices=None,
-        init_seed=None,
+        init_seed=42,
         write_interval=None,
         n_instances=1,
         stop_if=None,
@@ -183,11 +183,9 @@ class ExtendedSimulate(ReviewSimulate):
 
             #check for errros beween predictions and errors 
             if self.adaptive_retrain_flag == True: 
-                start_time = timeit.default_timer()
-                self._error_adaptive_retrain(record_ids, labels)
-                end_time = timeit.default_timer()
-                total_time = end_time - start_time
-                self.logger.log_iteration_timings(iteration=iteration, adaptive_retrain_time=total_time)
+                adaptive_retrain_time = self._error_adaptive_retrain(record_ids, labels)
+                self.logger.log_iteration_timings(iteration=iteration, adaptive_retrain_time=adaptive_retrain_time)
+                
             # monitor progress here
             pbar_rel.update(sum(labels))
             pbar_total.update(len(labels))
@@ -339,6 +337,7 @@ class ExtendedSimulate(ReviewSimulate):
             labels: List of true labels for those records
         """
         # Get the probabilities we already predicted during query
+        retrain_time = 0.0
         error_threshold = 0.10
         record_indices = [np.where(self.record_table == rid)[0][0] for rid in record_ids]
         predictions = self.last_probabilities[record_indices]
@@ -368,7 +367,10 @@ class ExtendedSimulate(ReviewSimulate):
             if overconfident_rate > error_threshold or underconfident_rate > error_threshold:  # 10% error threshold
                 self.logger.info(f"Pre-retrain error rates - Overconfident: {overconfident_rate:.2f}, Underconfident: {underconfident_rate:.2f}")
                 self.logger.info(f"Error rate exceeds threshold ({error_threshold}), retraining model")
+                _t0 = timeit.default_timer()
                 self.train()  # Retrain on all labeled data
+                retrain_time = timeit.default_timer() - _t0
+                self.logger.log_iteration_timings(iteration=iteration, retrain_time=retrain_time)
                 self.overconfident_window = []  # Reset error tracking
                 self.underconfident_window = []  # Reset error tracking
             else:
@@ -376,3 +378,4 @@ class ExtendedSimulate(ReviewSimulate):
                 if len(self.overconfident_window) > window_size_records:
                     self.overconfident_window = self.overconfident_window[-window_size_records:]
                     self.underconfident_window = self.underconfident_window[-window_size_records:]
+            return retrain_time

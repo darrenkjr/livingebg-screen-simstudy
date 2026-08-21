@@ -53,12 +53,12 @@ multilabel_df.to_csv(dataset_path, index=False)
 
 
 classifier_dct = {
-    'no_retrain_svm': SVMClassifier(), #no retraining at all between active learning iterations. Just initial training 
-    'no_retrain_logistic': LogisticClassifier(),
+    # 'no_retrain_svm': SVMClassifier(), #no retraining at all between active learning iterations. Just initial training 
+    # 'no_retrain_logistic': LogisticClassifier(),
     'adaptive_retrain_svm': SVMClassifier(), #training strategy dependent on error rates. Retrains on all data
     'adaptive_retrain_logistic': LogisticClassifier(),
-    'sgd_incremental_svm': SVMClassifier(), # incremental training between active learning iterations , new data only 
-    'sgd_incremental_logistic': LogisticClassifier()
+    # 'sgd_incremental_svm': SVMClassifier(), # incremental training between active learning iterations , new data only 
+    # 'sgd_incremental_logistic': LogisticClassifier()
 
 }
 

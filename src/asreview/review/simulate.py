@@ -154,7 +154,7 @@ class ReviewSimulate(BaseReview):
         n_prior_included=0,
         n_prior_excluded=0,
         prior_indices=None,
-        init_seed=None,
+        init_seed=42,
         write_interval=None,
         logger=None,
         **kwargs,
