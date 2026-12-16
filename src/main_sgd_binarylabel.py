@@ -20,6 +20,8 @@ from extensions.stopping_criteria import CreateSimulationStoppingCriterion
 import uuid 
 import json
 import timeit
+import gc
+import torch
 
 
 print("Starting simulations")
@@ -65,11 +67,11 @@ classifier_dct = {
 }
 
 feature_extract_dct = {
-    'tfidf': Tfidf(),
-    'doc2vec': Doc2Vec(seed=RANDOM_SEED),
-    'sbert': SBERT(),
-    'specter2': specter2(),
-    'biolinkbert': BioLinkBert()
+    'tfidf': lambda: Tfidf(),
+    'doc2vec': lambda: Doc2Vec(seed=RANDOM_SEED),
+    'sbert': lambda: SBERT(),
+    'specter2': lambda: specter2(),
+    'biolinkbert': lambda: BioLinkBert()
 }
 
 # Use default query strategy (balance strategy is instantiated per run so its RNG resets to RANDOM_SEED)
@@ -109,7 +111,7 @@ for feature_extract in feature_extract_dct.keys():
     data_obj = ASReviewData.from_file(dataset_path)
     
     # Get feature extraction model
-    feature_model = feature_extract_dct[feature_extract]
+    feature_model = feature_extract_dct[feature_extract]()
     
     # Now run all classifiers with this feature extraction
     for classifier in classifier_dct.keys():
@@ -228,3 +230,7 @@ for feature_extract in feature_extract_dct.keys():
 
     # Export this feature project when done
     feature_project.export(resultdir / f"feature_{feature_extract}.asreview")
+    del reviewer_sim, feature_model, data_obj
+    gc.collect()
+    if torch.cuda.is_available(): 
+        torch.cuda.empty_cache()
