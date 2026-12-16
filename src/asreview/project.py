@@ -520,7 +520,11 @@ class ASReviewProject:
             Feature matrix in sparse format.
         """
         matrix_filename = f"{feature_extraction_method}_feature_matrix.npz"
-        return load_npz(Path(self.project_path, PATH_FEATURE_MATRICES, matrix_filename))
+        matrix = load_npz(Path(self.project_path, PATH_FEATURE_MATRICES, matrix_filename))
+        if feature_extraction_method in {"doc2vec", "sbert", "specter2", "biolinkbert"}: 
+            return matrix.toarray()
+        else: 
+            return matrix
 
     @property
     def reviews(self):

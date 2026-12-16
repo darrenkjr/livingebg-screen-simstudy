@@ -230,6 +230,7 @@ for feature_extract in feature_extract_dct.keys():
 
     # Export this feature project when done
     feature_project.export(resultdir / f"feature_{feature_extract}.asreview")
+    #cleanup
     del reviewer_sim, feature_model, data_obj
     gc.collect()
     if torch.cuda.is_available(): 
