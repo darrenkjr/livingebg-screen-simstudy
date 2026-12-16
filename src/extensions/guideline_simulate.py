@@ -311,6 +311,7 @@ class ExtendedSimulate(ReviewSimulate):
         """
         # Get the probabilities we already predicted during query
         start_time = timeit.default_timer()
+        start_time = timeit.default_timer()
         error_threshold = 0.10
         record_indices = [np.where(self.record_table == rid)[0][0] for rid in record_ids]
         predictions = self.last_probabilities[record_indices]
@@ -341,6 +342,7 @@ class ExtendedSimulate(ReviewSimulate):
                 self.logger.info(f"Pre-retrain error rates - Overconfident: {overconfident_rate:.2f}, Underconfident: {underconfident_rate:.2f}")
                 self.logger.info(f"Error rate exceeds threshold ({error_threshold}), retraining model")
                 
+                
                 self.train()  # Retrain on all labeled data
                 self.overconfident_window = []  # Reset error tracking
                 self.underconfident_window = []  # Reset error tracking
@@ -349,5 +351,7 @@ class ExtendedSimulate(ReviewSimulate):
                 if len(self.overconfident_window) > window_size_records:
                     self.overconfident_window = self.overconfident_window[-window_size_records:]
                     self.underconfident_window = self.underconfident_window[-window_size_records:]
+        retrain_time = timeit.default_timer() - start_time
+        return retrain_time
         retrain_time = timeit.default_timer() - start_time
         return retrain_time
