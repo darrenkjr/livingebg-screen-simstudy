@@ -14,10 +14,11 @@ This study simulates active learning-based screening systems for living evidence
 ## Prerequisites
 
 - **Python 3.12** (required)
-- **Git** (for cloning the repository)
+- **Git** (for cloning the repository) and **Git LFS**
 - **Pixi** (required for environment management)
 - **CUDA-compatible GPU** (recommended for transformer models: SBERT, SPECTER2, BioLinkBERT)
   - CPU-only setup is possible but will be significantly slower
+
 
 ## Quick Start
 
@@ -31,10 +32,11 @@ Install Pixi by following the official installation guide: [https://pixi.sh/inst
 # Clone the repository
 git clone <repository-url>
 cd livingebg-screen-simstudy
+git lfs pull
 
 # Install dependencies and activate environment
-# For GPU acceleration (recommended):
-pixi install --feature gpu
+# For GPU acceleration (default):
+pixi install
 
 # For CPU-only setup (slower, especially for transformer models):
 # pixi install --feature cpu
@@ -45,11 +47,9 @@ pixi run python --version  # Verify Python 3.12
 ### 3. Run the Simulation
 
 ```bash
-# Navigate to the source directory
-cd src
+#Run with GPU (default)
+pixi run run_simulation
 
-# Run the main simulation script
-pixi run python main_sgd_binarylabel.py
 ```
 
 ## Project Structure

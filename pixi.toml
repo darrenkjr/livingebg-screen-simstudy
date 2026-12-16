@@ -6,7 +6,6 @@ name = "livingebg-screen-simstudy"
 platforms = ["linux-64", "win-64"]
 version = "0.1.0"
 
-[tasks]
 
 [dependencies]
 python = ">=3.12.0,<3.13"
@@ -28,7 +27,7 @@ sentence-transformers = ">=3.4.1, <4"
 
 [environments]
 cpu = ["cpu"]
-gpu = ["gpu"]
+default = ["gpu"]
 
 [feature.gpu.pypi-dependencies]
 torch = { version = ">=2.5.1", index = "https://download.pytorch.org/whl/cu126"}
@@ -40,3 +39,6 @@ torchvision = { version = ">=0.20.1", index = "https://download.pytorch.org/whl/
 
 [activation.env]
 PYTHONHASHSEED = "42"
+
+[tasks]
+run_simulation = {cmd = "python main_sgd_binarylabel.py", cwd = "src"}
