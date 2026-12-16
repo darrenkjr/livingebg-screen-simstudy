@@ -86,12 +86,10 @@ class SBERT(BaseFeatureExtraction):
         self.transformer_model = transformer_model
         self.is_pretrained_sbert = is_pretrained_sbert
         self.pooling_mode = pooling_mode
-
-    def transform(self, texts):
         _check_st()
 
         if self.is_pretrained_sbert:
-            model = SentenceTransformer(self.transformer_model)
+            self.model = SentenceTransformer(self.transformer_model)
         else:
             # If transformer_model is not a pretrained sentence transformer model,
             # add a pooling layer to get the pooled sentence embeddings from the
@@ -101,8 +99,10 @@ class SBERT(BaseFeatureExtraction):
                 word_embedding_model.get_word_embedding_dimension(),
                 pooling_mode=self.pooling_mode,
             )
-            model = SentenceTransformer(modules=[word_embedding_model, pooling_layer])
+            self.model = SentenceTransformer(modules=[word_embedding_model, pooling_layer])
+
+    def transform(self, texts):
         print("Encoding texts using sbert, this may take a while...")
-        X = model.encode(texts, show_progress_bar=True)
+        X = self.model.encode(texts, show_progress_bar=True)
 
         return X

@@ -30,6 +30,9 @@ class specter2(BaseFeatureExtraction):
         # Initialize tokenizer and model
         self.tokenizer = AutoTokenizer.from_pretrained(self.base_model)
         self.model = AutoAdapterModel.from_pretrained(self.base_model).to(self.device)
+        self.model.load_adapter("allenai/specter2", source = "hf", load_as = "specter2", set_active = True)
+        self.model.to(self.device)
+        self.eval()
 
     def fit_transform(self, texts, titles=None, abstracts=None, keywords=None):
         if self.split_ta > 0:

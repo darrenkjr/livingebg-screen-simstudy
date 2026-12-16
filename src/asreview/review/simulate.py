@@ -275,7 +275,7 @@ class ReviewSimulate(BaseReview):
 
         iteration = kwargs.get('iteration', None)
         labeled_count = kwargs.get('labeled_count', None)
-        self.last_stopcriterion_checktime = 0.0
+        self.stopcriterion_checktime = 0.0
         # if the pool is empty, always stop
         if self.pool.empty:
             return True

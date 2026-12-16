@@ -141,9 +141,11 @@ class ExtendedSimulate(ReviewSimulate):
         while True: 
             iteration_start_time = timeit.default_timer()
             if self._stop_review(iteration = iteration, labeled_count = len(self.labeled), logger = self.logger): 
+
                 break 
             
             train_time = 0.0 
+            retrained = False
             if self.sgd_flag or iteration == 1: 
                 initial_train_time_start = timeit.default_timer()
                 self.train() 
@@ -158,15 +160,17 @@ class ExtendedSimulate(ReviewSimulate):
             label_time = timeit.default_timer() - label_time_start
 
             if self.adaptive_retrain_flag: 
-                train_time += self._error_adapative_retrain(record_ids, labels)
+                adaptive_retrain_time, retrained = self._error_adaptive_retrain(record_ids, labels)
+                train_time += adaptive_retrain_time
             # monitor progress here
             pbar_rel.update(sum(labels))
             pbar_total.update(len(labels))
             iteration_time_total = timeit.default_timer() - iteration_start_time
-            self.logger.log_iteration_timings(iteration=iteration, train_predict_time=train_time, query_reranking_time=query_time, label_time=label_time, stop_criterion_check_time = self.stopcriterion_checktime, total_iteration_time = iteration_time_total, labeled_count = len(self.labeled))
+            self.logger.log_iteration_timings(iteration=iteration, train_predict_time=train_time, query_reranking_time=query_time, label_time=label_time, stop_criterion_check_time = self.stopcriterion_checktime, total_iteration_time = iteration_time_total, labeled_count = len(self.labeled), adaptive_retrained = retrained)
             iteration +=1 
             
         self._write_to_state()
+        self.global_recall = self.labeled["label"].sum() / self.total_relevant
         pbar_rel.close()
         pbar_total.close()
 
@@ -311,7 +315,7 @@ class ExtendedSimulate(ReviewSimulate):
         """
         # Get the probabilities we already predicted during query
         start_time = timeit.default_timer()
-        start_time = timeit.default_timer()
+        retrained = False
         error_threshold = 0.10
         record_indices = [np.where(self.record_table == rid)[0][0] for rid in record_ids]
         predictions = self.last_probabilities[record_indices]
@@ -344,6 +348,7 @@ class ExtendedSimulate(ReviewSimulate):
                 
                 
                 self.train()  # Retrain on all labeled data
+                retrained = True
                 self.overconfident_window = []  # Reset error tracking
                 self.underconfident_window = []  # Reset error tracking
             else:
@@ -352,6 +357,4 @@ class ExtendedSimulate(ReviewSimulate):
                     self.overconfident_window = self.overconfident_window[-window_size_records:]
                     self.underconfident_window = self.underconfident_window[-window_size_records:]
         retrain_time = timeit.default_timer() - start_time
-        return retrain_time
-        retrain_time = timeit.default_timer() - start_time
-        return retrain_time
+        return retrain_time, retrained

@@ -47,7 +47,7 @@ class LoggerConfig:
 
             #create file handler to write to log file 
             timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M')
-            file_handler = logging.FileHandler(log_dir / f'{logger_name}_{timestamp}.log')
+            file_handler = logging.FileHandler(log_dir / f'{logger_name}_{timestamp}.log', delay = True)
             file_handler.setLevel(file_log_level)
 
             #create stream handler to print to console 
@@ -112,6 +112,13 @@ class LoggerConfig:
                 f.write(json.dumps(data) + '\n')
         except Exception as e:
             print(f"Error writing timing data: {e}")
+
+    def close(self):
+        if self.logger:
+            for handler in self.logger.handlers[:]:
+                handler.close()
+                self.logger.removeHandler(handler)
+            logging.Logger.manager.loggerDict.pop(self.logger.name, None)
 
         
         

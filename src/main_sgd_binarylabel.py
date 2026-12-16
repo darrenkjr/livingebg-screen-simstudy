@@ -223,6 +223,8 @@ for feature_extract in feature_extract_dct.keys():
                     
                 except Exception as e:
                     raise e
+                finally: 
+                    timing_metric_logger.close()
 
     # Export this feature project when done
     feature_project.export(resultdir / f"feature_{feature_extract}.asreview")
