@@ -65,7 +65,7 @@ class ExtendedSimulate(ReviewSimulate):
         # if self.multilabel_flag == True: 
         #     self.classifier = MultilabelClassifier(model, n_jobs=-1)
         if self.sgd_flag == True: 
-            self.classifier = IncrementalClassifier(model)
+            self.classifier = IncrementalClassifier(model, random_state=init_seed)
         elif self.no_retrain_flag == True or self.adaptive_retrain_flag == True: 
             self.classifier = model #use th batch model (retrain on entire dataset)
 
@@ -138,66 +138,37 @@ class ExtendedSimulate(ReviewSimulate):
 
        # While the stopping condition has not been met:
         iteration = 1 
-        while not self._stop_review(iteration = iteration, labeled_count = len(self.labeled), logger = self.logger):
-            start_time = timeit.default_timer()
+        while True: 
+            iteration_start_time = timeit.default_timer()
+            if self._stop_review(iteration = iteration, labeled_count = len(self.labeled), logger = self.logger): 
+                break 
+            
+            train_time = 0.0 
+            if self.sgd_flag or iteration == 1: 
+                initial_train_time_start = timeit.default_timer()
+                self.train() 
+                train_time += timeit.default_timer() - initial_train_time_start 
 
-            if self.sgd_flag == True: 
-                start_time_sgd = timeit.default_timer()
-                self.train()
-                end_time_sgd = timeit.default_timer()
-                sgd_time = end_time_sgd - start_time_sgd
-                self.logger.log_iteration_timings(iteration=iteration, sgd_time=sgd_time)
-
-            if self.no_retrain_flag == True: 
-                if iteration == 1: 
-                    start_time_initial = timeit.default_timer()
-                    self.train()
-                    end_time_initial = timeit.default_timer()
-                    initial_train_time = end_time_initial - start_time_initial
-                    self.logger.log_iteration_timings(iteration=iteration, initial_train_time=initial_train_time)
-                else: 
-                    pass
-
-            if self.adaptive_retrain_flag == True:
-                if iteration == 1: 
-                    start_time_initial = timeit.default_timer()
-                    self.train()
-                    end_time_initial = timeit.default_timer()
-                    initial_train_time = end_time_initial - start_time_initial
-                    self.logger.log_iteration_timings(iteration=iteration, initial_train_time=initial_train_time)
-
-            end_time_train = timeit.default_timer()
-            train_time = end_time_train - start_time
-
-            # Query for new records to label.
-            start_time_query = timeit.default_timer()
+            query_start_time = timeit.default_timer()
             record_ids = self._query(self.n_instances)
-            end_time_query = timeit.default_timer()
-            query_time = end_time_query - start_time_query
+            query_time = timeit.default_timer() - query_start_time
 
-            # Label the records.
-            start_time_label = timeit.default_timer()
+            label_time_start = timeit.default_timer()
             labels = self._label(record_ids)
-            end_time_label = timeit.default_timer()
-            label_time = end_time_label - start_time_label
+            label_time = timeit.default_timer() - label_time_start
 
-            #check for errros beween predictions and errors 
-            if self.adaptive_retrain_flag == True: 
-                adaptive_retrain_time = self._error_adaptive_retrain(record_ids, labels)
-                self.logger.log_iteration_timings(iteration=iteration, adaptive_retrain_time=adaptive_retrain_time)
-                
+            if self.adaptive_retrain_flag: 
+                train_time += self._error_adapative_retrain(record_ids, labels)
             # monitor progress here
             pbar_rel.update(sum(labels))
             pbar_total.update(len(labels))
-            end_time_total = timeit.default_timer() - start_time
-            self.logger.log_iteration_timings(iteration=iteration, train_predict_time=train_time, query_reranking_time=query_time, label_time=label_time, total_iteration_time = end_time_total, labeled_count = len(self.labeled))
-
+            iteration_time_total = timeit.default_timer() - iteration_start_time
+            self.logger.log_iteration_timings(iteration=iteration, train_predict_time=train_time, query_reranking_time=query_time, label_time=label_time, stop_criterion_check_time = self.stopcriterion_checktime, total_iteration_time = iteration_time_total, labeled_count = len(self.labeled))
             iteration +=1 
             
-        else:
-            # write to state when stopped
-            pbar_rel.close()
-            pbar_total.close()
+        self._write_to_state()
+        pbar_rel.close()
+        pbar_total.close()
 
                 
     def _select_prior_included(self): 
@@ -228,18 +199,19 @@ class ExtendedSimulate(ReviewSimulate):
     def _select_prior_excluded(self): 
 
         prior_excluded = []
+        guideline_irrelevant = np.where(np.all(self.label_matrix == 0, axis =1))[0]
         
         for topic_idx in range(self.n_labels): 
-            topic_irrelevant = np.where(self.label_matrix[:, topic_idx] == 0)[0]
-            if len(topic_irrelevant) > 0: 
-                available = [_ for _ in topic_irrelevant if _ not in self.selected_articles]
-                if available:  # Check if available is not empty
-                    chosen_excluded = self.random_state.choice(available)
-                    prior_excluded.append(chosen_excluded)
-                    self.selected_articles.add(chosen_excluded)
-                else:
-                    print(f"Warning: All irrelevant records for topic {topic_idx} have already been selected")
-                    self.covered_topics.add(topic_idx)
+            available_pool = [x for x in guideline_irrelevant if x not in self.selected_articles]
+
+            if available_pool:  # Check if available is not empty
+                chosen_excluded = self.random_state.choice(available_pool)
+                prior_excluded.append(chosen_excluded)
+                self.selected_articles.add(chosen_excluded)
+            else:
+                print(f"Warning: All irrelevant records for topic {topic_idx} have already been selected")
+                self.covered_topics.add(topic_idx)
+
         return prior_excluded
 
     
@@ -291,7 +263,7 @@ class ExtendedSimulate(ReviewSimulate):
 
         self.trained_record_ids = current_labeled_ids
         # Use the query strategy to produce a ranking.
-        ranked_record_ids, relevance_scores = self.query_strategy.query_multilabel(
+        ranked_record_ids, relevance_scores = self.query_strategy.query(
             self.X, classifier=self.classifier, return_classifier_scores=True
         )
 
@@ -304,6 +276,7 @@ class ExtendedSimulate(ReviewSimulate):
         self.last_probabilities = relevance_scores[:, 1]
 
         self.training_set = len(current_labeled_ids)
+        self._results_reranked = True
 
 
     def _incremental_fit(self, X, y, train_idx, new_record_ids):
@@ -337,7 +310,7 @@ class ExtendedSimulate(ReviewSimulate):
             labels: List of true labels for those records
         """
         # Get the probabilities we already predicted during query
-        retrain_time = 0.0
+        start_time = timeit.default_timer()
         error_threshold = 0.10
         record_indices = [np.where(self.record_table == rid)[0][0] for rid in record_ids]
         predictions = self.last_probabilities[record_indices]
@@ -367,10 +340,8 @@ class ExtendedSimulate(ReviewSimulate):
             if overconfident_rate > error_threshold or underconfident_rate > error_threshold:  # 10% error threshold
                 self.logger.info(f"Pre-retrain error rates - Overconfident: {overconfident_rate:.2f}, Underconfident: {underconfident_rate:.2f}")
                 self.logger.info(f"Error rate exceeds threshold ({error_threshold}), retraining model")
-                _t0 = timeit.default_timer()
+                
                 self.train()  # Retrain on all labeled data
-                retrain_time = timeit.default_timer() - _t0
-                self.logger.log_iteration_timings(iteration=iteration, retrain_time=retrain_time)
                 self.overconfident_window = []  # Reset error tracking
                 self.underconfident_window = []  # Reset error tracking
             else:
@@ -378,4 +349,5 @@ class ExtendedSimulate(ReviewSimulate):
                 if len(self.overconfident_window) > window_size_records:
                     self.overconfident_window = self.overconfident_window[-window_size_records:]
                     self.underconfident_window = self.underconfident_window[-window_size_records:]
-            return retrain_time
+        retrain_time = timeit.default_timer() - start_time
+        return retrain_time

@@ -18,18 +18,29 @@ class specter2(BaseFeatureExtraction):
         self,
         *args,
         base_model="allenai/specter2_base",
+        adapter_model="allenai/specter2_classification",
         batch_size=32,
         device="cuda" if torch.cuda.is_available() else "cpu",
         **kwargs
     ):
         super(specter2, self).__init__(split_ta=1, use_keywords=0)
         self.base_model = base_model
+        self.adapter_model = adapter_model
         self.batch_size = batch_size
         self.device = device
         
-        # Initialize tokenizer and model
+        # Initialize tokenizer and model, load adapter, then move to target device
         self.tokenizer = AutoTokenizer.from_pretrained(self.base_model)
-        self.model = AutoAdapterModel.from_pretrained(self.base_model).to(self.device)
+        self.model = AutoAdapterModel.from_pretrained(self.base_model)
+        self.model.load_adapter(
+            self.adapter_model,
+            source="hf",
+            load_as="specter2_adapter",
+            set_active=True,
+        )
+        self.model.to(self.device)
+        self.model.eval()
+        
 
     def fit_transform(self, texts, titles=None, abstracts=None, keywords=None):
         if self.split_ta > 0:

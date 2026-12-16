@@ -63,7 +63,7 @@ livingebg-screen-simstudy/
 │   │   ├── eval_data_unique.csv         # Evaluation dataset
 │   │   └── multilabel_dataset.csv       # Processed dataset
 │   ├── extensions/                       # Custom ASReview extensions
-│   │   ├── multilabel_simulate.py       # Extended simulation class
+│   │   ├── guideline_simulate.py       # Extended simulation class
 │   │   └── stopping_criteria.py         # Custom stopping criteria
 │   ├── convenience/                      # Utility functions
 │   │   └── logging_config.py            # Logging configuration

@@ -74,11 +74,12 @@ class ConsecutiveIrrelevantCriterion(BaseStoppingCriterion):
             return False
             
         # Get the last window_size labels from the entire labeled set
-        recent_window = labelled['label'].tail(window_size)
-        should_stop = (recent_window == 0).all()
+        batch_size = kwargs.get('n_instances', 1)
+        recent_window = labelled['label'].tail(window_size + batch_size - 1)
+        should_stop = bool((recent_window.rolling(window_size).sum() == 0).any())
         iteration = kwargs.get('iteration', None)
         labeled_count = kwargs.get('labeled_count', None)
-        self.logger.log_iteration_timings(iteration=iteration, labeled_count = labeled_count, consecutive_irrelevant_window = len(recent_window))
+        self.logger.log_iteration_timings(iteration=iteration, labeled_count = labeled_count, consecutive_irrelevant_window = window_size)
         return should_stop  # True if all irrelevant
 
 

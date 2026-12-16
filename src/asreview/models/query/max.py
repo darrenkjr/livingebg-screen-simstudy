@@ -30,7 +30,7 @@ class MaxQuery(ProbaQueryStrategy):
     label = "Maximum"
 
     def _query(self, predictions, n_instances, X=None):
-        query_indices = np.argsort(predictions[:, 0])[:n_instances]
+        query_indices = np.argsort(-predictions[:, 1])[:n_instances]
 
         return query_indices
     

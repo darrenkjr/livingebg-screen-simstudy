@@ -165,6 +165,7 @@ class ReviewSimulate(BaseReview):
         self.eval_set = kwargs.get('eval_set', None)
         self.write_interval = write_interval
         self.logger = logger
+        self._results_reranked = False
 
         # check for partly labeled data
         labels = as_data.labels
@@ -274,28 +275,19 @@ class ReviewSimulate(BaseReview):
 
         iteration = kwargs.get('iteration', None)
         labeled_count = kwargs.get('labeled_count', None)
+        self.last_stopcriterion_checktime = 0.0
         # if the pool is empty, always stop
         if self.pool.empty:
             return True
             # Handle stopping criterion objects
 
-        # #stop when all remaining  is irrelevant
-        # elif (self.data_labels[self.pool] == 0).all(): 
-        #     return True
-
-
         elif isinstance(self.stop_if, BaseStoppingCriterion):
             with open_state(self.project, review_id=self.review_id) as state:
                 start_time = timeit.default_timer()
-                should_stop = self.stop_if(state, iteration=iteration, labeled_count = labeled_count, logger=self.logger)
+                should_stop = self.stop_if(state, iteration=iteration, labeled_count = labeled_count, n_instances = self.n_instances, logger=self.logger)
                 end_time = timeit.default_timer()
-                stopcriterion_checktime = end_time - start_time
-                self.logger.log_iteration_timings(iteration=iteration, labeled_count = labeled_count, stopcriterion_checktime=stopcriterion_checktime)
+                self.stopcriterion_checktime = end_time - start_time
                 return should_stop
-
-        # # Stop when reaching stop_if (if provided)
-        # elif isinstance(self.stop_if, int) and self.total_queries >= self.stop_if:
-        #     return True
 
         return False
 
@@ -395,15 +387,17 @@ class ReviewSimulate(BaseReview):
             with open_state(self.project, review_id=self.review_id, read_only=False) as state:
                 state._add_labeling_data_simulation_mode(rows)
 
-                state.add_last_ranking(
-                    self.last_ranking["record_id"].to_numpy(),
-                    self.classifier.name,
-                    self.query_strategy.name,
-                    self.balance_model.name,
-                    self.feature_extraction.name,
-                    self.training_set,
-                )
-                state.add_last_probabilities(self.last_probabilities)
+                if self._results_reranked:
+                    state.add_last_ranking(
+                        self.last_ranking["record_id"].to_numpy(),
+                        self.classifier.name,
+                        self.query_strategy.name,
+                        self.balance_model.name,
+                        self.feature_extraction.name,
+                        self.training_set,
+                    )
+                    state.add_last_probabilities(self.last_probabilities)
+                    self._results_reranked = False
 
             # Empty the results table in memory.
             self.results.drop(self.results.index, inplace=True)

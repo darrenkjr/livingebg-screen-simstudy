@@ -50,7 +50,7 @@ class SVMClassifier(BaseTrainClassifier):
         class_weight=0.249,
         C=15.4,
         kernel="linear",
-        random_state=None,
+        random_state=42,
     ):
         super(SVMClassifier, self).__init__()
         self.gamma = gamma

@@ -8,13 +8,14 @@ from sklearn.linear_model import SGDClassifier
 class IncrementalClassifier(BaseTrainClassifier):
     """Multilabel classifier that maintains ASReview integration."""
     
-    def __init__(self, base_model):
+    def __init__(self, base_model, random_state=42):
         # Store the original ASReview model for its properties
         self.sgd_dict = {
             'logistic' : 'log_loss', 
             'svm' : 'hinge'
         }
         self.base_asreview_model = base_model
+        self._random_state = random_state
         
         # Copy key attributes
         self.name = f"sgd_{base_model.name}"
@@ -23,7 +24,8 @@ class IncrementalClassifier(BaseTrainClassifier):
         # Create multilabel classifier with the inner sklearn model
         self.sgd_model = SGDClassifier(
             loss=self.sgd_dict[base_model.name],
-            warm_start=True, 
+            warm_start=True,
+            random_state=random_state,
         )
 
         self.is_calibrated = False
@@ -62,11 +64,16 @@ class IncrementalClassifier(BaseTrainClassifier):
             return self._model.predict_proba(X)
         else:
             scores = self.sgd_model.decision_function(X)
-            proba = np.zeros_like(scores)
-            mask = scores >= 0
-            proba[mask] = 1.0 / (1.0 + np.exp(-scores[mask]))
-            exp_scores = np.exp(scores[~mask])
-            proba[~mask] = exp_scores / (1.0 + exp_scores)
+            scale = np.std(scores)
+            if scale >0: 
+                scores_norm = (scores - np.mean(scores)) / scale #normalizing
+            else: 
+                scores_norm = scores
+            proba = np.zeros_like(scores_norm, dtype = np.float64)
+            mask = scores_norm >= 0
+            proba[mask] = 1.0 / (1.0 + np.exp(-scores_norm[mask]))
+            exp_scores_norm = np.exp(scores_norm[~mask])
+            proba[~mask] = exp_scores_norm / (1.0 + exp_scores_norm)
             
             return np.column_stack((1-proba, proba))
 
@@ -76,7 +83,3 @@ class IncrementalClassifier(BaseTrainClassifier):
         """Maintain hyperparameter optimization compatibility."""
         return self.base_asreview_model.full_hyper_space()
     
-    @property
-    def estimators_(self):
-        """Provide access to the underlying estimators in the MultiOutputClassifier."""
-        return self._model.estimators_

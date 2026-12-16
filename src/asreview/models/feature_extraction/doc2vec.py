@@ -104,6 +104,7 @@ class Doc2Vec(BaseFeatureExtraction):
         dm_concat=0,
         dm=2,
         dbow_words=0,
+        seed=42,
         **kwargs
     ):
         """Initialize the doc2vec model."""
@@ -116,6 +117,7 @@ class Doc2Vec(BaseFeatureExtraction):
         self.dm_concat = int(dm_concat)
         self.dm = int(dm)
         self.dbow_words = int(dbow_words)
+        self.seed = int(seed)
         self._model = None
         self._model_dm = None
         self._model_dbow = None
@@ -132,6 +134,7 @@ class Doc2Vec(BaseFeatureExtraction):
             "window": self.window,
             "dm_concat": self.dm_concat,
             "dbow_words": self.dbow_words,
+            "seed": self.seed,
         }
 
         corpus = [

@@ -1,4 +1,4 @@
-from extensions.multilabel_simulate import ExtendedSimulate
+from extensions.guideline_simulate import ExtendedSimulate
 from asreview.exceptions import *
 from asreview.project import ProjectExistsError, open_state
 from asreview.state.sqlstate import SQLiteState
@@ -52,27 +52,28 @@ dataset_path = Path(__file__).parent /'dataset' / "multilabel_dataset.csv"
 multilabel_df.to_csv(dataset_path, index=False)
 
 
+RANDOM_SEED = 42
+
 classifier_dct = {
-    # 'no_retrain_svm': SVMClassifier(), #no retraining at all between active learning iterations. Just initial training 
-    # 'no_retrain_logistic': LogisticClassifier(),
-    'adaptive_retrain_svm': SVMClassifier(), #training strategy dependent on error rates. Retrains on all data
-    'adaptive_retrain_logistic': LogisticClassifier(),
-    # 'sgd_incremental_svm': SVMClassifier(), # incremental training between active learning iterations , new data only 
-    # 'sgd_incremental_logistic': LogisticClassifier()
+    'no_retrain_svm': SVMClassifier(random_state=RANDOM_SEED), #no retraining at all between active learning iterations. Just initial training 
+    'no_retrain_logistic': LogisticClassifier(random_state=RANDOM_SEED),
+    'adaptive_retrain_svm': SVMClassifier(random_state=RANDOM_SEED), #training strategy dependent on error rates. Retrains on all data
+    'adaptive_retrain_logistic': LogisticClassifier(random_state=RANDOM_SEED),
+    'sgd_incremental_svm': SVMClassifier(random_state=RANDOM_SEED), # incremental training between active learning iterations , new data only 
+    'sgd_incremental_logistic': LogisticClassifier(random_state=RANDOM_SEED)
 
 }
 
 feature_extract_dct = {
     'tfidf': Tfidf(),
-    'doc2vec': Doc2Vec(),
+    'doc2vec': Doc2Vec(seed=RANDOM_SEED),
     'sbert': SBERT(),
     'specter2': specter2(),
     'biolinkbert': BioLinkBert()
 }
 
-# Use default query and balance strategies
+# Use default query strategy (balance strategy is instantiated per run so its RNG resets to RANDOM_SEED)
 query_model = MaxQuery()
-balance_model = DoubleBalance()
 
 
 # Store simulation metadata
@@ -163,7 +164,8 @@ for feature_extract in feature_extract_dct.keys():
                     write_check_interval = 1000
                 else: 
                     write_check_interval = 25
-                # Create simulation
+                # Create simulation (fresh DoubleBalance per run so RNG resets to RANDOM_SEED)
+                balance_model = DoubleBalance(random_state=RANDOM_SEED)
                 try:
                     reviewer_sim =  ExtendedSimulate(
                         as_data=data_obj,
@@ -187,7 +189,7 @@ for feature_extract in feature_extract_dct.keys():
                         sgd_flag = sgd_flag,
                         no_retrain_flag = no_retrain_flag,
                         adaptive_retrain_flag = adaptive_retrain_flag,
-                        init_seed = 42
+                        init_seed = RANDOM_SEED
                     )
 
                     
